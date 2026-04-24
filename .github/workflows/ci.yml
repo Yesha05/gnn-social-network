@@ -1,0 +1,61 @@
+name: GNN Social Network CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        pip install networkx numpy scipy flask flask-cors pytest
+
+    - name: Run core analysis
+      run: |
+        cd backend
+        python gnn_core.py | python -c "import sys,json; data=json.load(sys.stdin); \
+          assert len(data['nodes'])==8; \
+          assert len(data['edges'])==11; \
+          assert 'adjacency' in data['matrices']; \
+          assert 'laplacian' in data['matrices']; \
+          print('All assertions passed!')"
+
+    - name: Test Flask API
+      run: |
+        cd backend
+        python -c "
+        from gnn_core import run_full_analysis
+        data = run_full_analysis()
+        A = data['matrices']['adjacency']['data']
+        D = data['matrices']['degree']['data']
+        L = data['matrices']['laplacian']['data']
+
+        # Verify L = D - A
+        import numpy as np
+        A_np = np.array(A)
+        D_np = np.array(D)
+        L_np = np.array(L)
+        assert np.array_equal(L_np, D_np - A_np), 'L = D - A failed!'
+
+        # Verify symmetry
+        assert np.array_equal(A_np, A_np.T), 'A not symmetric!'
+
+        # Verify diagonal degree
+        for i in range(8):
+            assert D_np[i][i] == A_np[i].sum(), f'Degree mismatch at node {i}'
+
+        print('Matrix verification passed!')
+        print(f'Nodes: {len(data[\"nodes\"])}, Edges: {len(data[\"edges\"])}')
+        print(f'Graph density: {data[\"stats\"][\"density\"]}')
+        "

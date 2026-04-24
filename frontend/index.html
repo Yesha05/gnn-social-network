@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GNN Social Network Analysis</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #07080d;
+    --surface: #0e1117;
+    --card: #131722;
+    --border: #1e2534;
+    --accent: #6366f1;
+    --accent2: #22d3ee;
+    --accent3: #f59e0b;
+    --accent4: #10b981;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --hot: #f43f5e;
+    --mono: 'JetBrains Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(99,102,241,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(99,102,241,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 32px 48px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(14,17,23,0.95) 0%, transparent 100%);
+    backdrop-filter: blur(20px);
+  }
+
+  .header-left h1 {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+
+  .header-left p {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .header-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .badge-purple { background: rgba(99,102,241,0.15); color: #818cf8; border: 1px solid rgba(99,102,241,0.3); }
+  .badge-cyan { background: rgba(34,211,238,0.1); color: #22d3ee; border: 1px solid rgba(34,211,238,0.2); }
+  .badge-amber { background: rgba(245,158,11,0.1); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2); }
+  .badge-green { background: rgba(16,185,129,0.1); color: #34d399; border: 1px solid rgba(16,185,129,0.2); }
+
+  /* MAIN LAYOUT */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 32px 48px 80px;
+  }
+
+  /* SECTION HEADERS */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 48px 0 24px;
+  }
+
+  .section-num {
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .section-header h2 {
+    font-family: var(--display);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .section-header .section-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+    font-style: italic;
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), transparent);
+  }
+
+  .card-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card:hover { border-color: var(--accent); }
+
+  .stat-value {
+    font-family: var(--display);
+    font-size: 32px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-top: 4px;
+  }
+
+  /* GRAPH CANVAS */
+  #graph-canvas {
+    width: 100%;
+    height: 500px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    cursor: grab;
+  }
+
+  #graph-canvas:active { cursor: grabbing; }
+
+  /* TWO COLUMN */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+  }
+
+  /* NODE/EDGE TABLES */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .data-table th {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(30,37,52,0.5);
+    vertical-align: middle;
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(99,102,241,0.05); }
+
+  .node-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+
+  .feat-bar-wrap {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .feat-bar {
+    height: 4px;
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  .feat-pill {
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: rgba(99,102,241,0.2);
+    color: #818cf8;
+    font-weight: 600;
+  }
+
+  /* MATRIX */
+  .matrix-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 20px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 8px;
+    flex-wrap: wrap;
+  }
+
+  .matrix-tab {
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--muted);
+    border: none;
+    background: transparent;
+    font-family: var(--mono);
+  }
+
+  .matrix-tab.active {
+    background: var(--accent);
+    color: white;
+  }
+
+  .matrix-tab:hover:not(.active) {
+    color: var(--text);
+    background: var(--border);
+  }
+
+  .matrix-display {
+    overflow-x: auto;
+  }
+
+  .matrix-desc {
+    font-size: 11px;
+    color: var(--accent2);
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    background: rgba(34,211,238,0.05);
+    border: 1px solid rgba(34,211,238,0.15);
+    border-radius: 6px;
+    font-style: italic;
+  }
+
+  .matrix-grid {
+    display: inline-block;
+    font-size: 11px;
+  }
+
+  .matrix-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 2px;
+  }
+
+  .matrix-row-label {
+    width: 52px;
+    font-size: 9px;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 8px;
+    flex-shrink: 0;
+  }
+
+  .matrix-col-labels {
+    display: flex;
+    margin-bottom: 4px;
+    padding-left: 52px;
+  }
+
+  .matrix-col-label {
+    font-size: 8px;
+    color: var(--muted);
+    text-align: center;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    padding: 0 2px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .matrix-cell {
+    width: 36px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    font-weight: 600;
+    margin: 1px;
+    font-size: 11px;
+    transition: transform 0.15s;
+    cursor: default;
+  }
+
+  .matrix-cell:hover { transform: scale(1.2); z-index: 2; position: relative; }
+
+  /* GCN COMPUTATION GRAPH */
+  #comp-canvas {
+    width: 100%;
+    height: 380px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  /* EMBEDDING VIZ */
+  .embedding-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .emb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+  }
+
+  .emb-name {
+    width: 52px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .emb-bars {
+    display: flex;
+    gap: 3px;
+    flex: 1;
+  }
+
+  .emb-bar-wrap {
+    flex: 1;
+    height: 20px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .emb-bar {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+  }
+
+  .emb-val {
+    width: 60px;
+    text-align: right;
+    font-size: 9px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  /* FORMULA BOX */
+  .formula-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-size: 13px;
+    color: var(--accent2);
+    font-family: var(--mono);
+    margin: 12px 0;
+  }
+
+  /* CENTRALITY BAR CHART */
+  .bar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+  }
+
+  .bar-name { width: 48px; color: var(--muted); }
+
+  .bar-track {
+    flex: 1;
+    height: 18px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 6px;
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(0,0,0,0.8);
+  }
+
+  /* GCN LAYER VIZ */
+  .gcn-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 20px;
+    overflow-x: auto;
+  }
+
+  .gcn-layer-block {
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .gcn-layer-title {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .gcn-nodes {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .gcn-node {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    border: 1px solid;
+  }
+
+  .gcn-arrow {
+    font-size: 20px;
+    color: var(--border);
+    padding: 0 12px;
+    padding-top: 40px;
+    flex-shrink: 0;
+  }
+
+  .gcn-op-block {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    flex-shrink: 0;
+    min-width: 110px;
+  }
+
+  .gcn-op-title {
+    font-size: 9px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .gcn-op-formula {
+    font-size: 11px;
+    color: var(--accent2);
+  }
+
+  /* TOOLTIP */
+  .tooltip {
+    position: fixed;
+    background: var(--card);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 1000;
+    max-width: 220px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    display: none;
+  }
+
+  .tooltip-title {
+    font-family: var(--display);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+
+  .tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .tooltip-row span:last-child { color: var(--text); }
+
+  /* GITHUB SECTION */
+  .github-card {
+    background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(34,211,238,0.05));
+    border: 1px solid rgba(99,102,241,0.3);
+    border-radius: 12px;
+    padding: 32px;
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+  }
+
+  .github-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    opacity: 0.8;
+  }
+
+  .github-content h3 {
+    font-family: var(--display);
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .github-content p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+
+  .github-files {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .file-tree-item {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .file-tree-item .file-icon { color: var(--accent2); }
+  .file-tree-item .dir-icon { color: var(--accent3); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* ANIMATIONS */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card, .stat-card { animation: fadeIn 0.4s ease backwards; }
+
+  .pulse {
+    animation: pulse 2s ease infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+</style>
+</head>
+<body>
+
+<div class="tooltip" id="tooltip"></div>
+
+<header>
+  <div class="header-left">
+    <h1>⬡ GNN Social Network Analysis</h1>
+    <p>Friend Recommendation System · Graph Neural Network</p>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-purple">NetworkX 3.x</span>
+    <span class="badge badge-cyan">PyG / DGL</span>
+    <span class="badge badge-amber">GCN Layer</span>
+    <span class="badge badge-green">Node Embedding</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- STATS ROW -->
+  <div class="stats-row" style="margin-top:0">
+    <div class="stat-card">
+      <div class="stat-value">8</div>
+      <div class="stat-label">Nodes (Users)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">11</div>
+      <div class="stat-label">Edges (Friendships)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">0.39</div>
+      <div class="stat-label">Graph Density</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">0.27</div>
+      <div class="stat-label">Avg Clustering</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">2.75</div>
+      <div class="stat-label">Avg Degree</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">3</div>
+      <div class="stat-label">Diameter</div>
+    </div>
+  </div>
+
+  <!-- SECTION 1: GRAPH VISUALIZATION -->
+  <div class="section-header">
+    <div class="section-num">1</div>
+    <h2>Nodes & Edges — Social Graph</h2>
+    <span class="section-sub">Friend Recommendation Problem · 8 Users · 11 Connections</span>
+  </div>
+
+  <div class="two-col">
+    <div class="card" style="grid-column: 1 / -1;">
+      <div class="card-label">Interactive Graph — Drag nodes to explore</div>
+      <canvas id="graph-canvas"></canvas>
+    </div>
+  </div>
+
+  <div class="two-col" style="margin-top:20px">
+    <!-- NODE TABLE -->
+    <div class="card">
+      <div class="card-label">Node Features — N×4 Feature Matrix</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Node</th>
+            <th>Age</th>
+            <th>Interests</th>
+            <th>Activity</th>
+            <th>Tenure</th>
+            <th>Degree</th>
+          </tr>
+        </thead>
+        <tbody id="node-table-body"></tbody>
+      </table>
+    </div>
+
+    <!-- EDGE TABLE -->
+    <div class="card">
+      <div class="card-label">Edge Features — 11×3 Edge Feature Matrix</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Connection</th>
+            <th>Strength</th>
+            <th>Common</th>
+            <th>Msgs</th>
+          </tr>
+        </thead>
+        <tbody id="edge-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 2: NODE & EDGE FEATURES -->
+  <div class="section-header">
+    <div class="section-num">2</div>
+    <h2>Node & Edge Feature Recognition</h2>
+    <span class="section-sub">4 node features · 3 edge features</span>
+  </div>
+
+  <div class="three-col">
+    <div class="card">
+      <div class="card-label">Node Feature Space (4D)</div>
+      <div style="display:flex;flex-direction:column;gap:16px;margin-top:8px">
+        <div>
+          <div style="font-size:11px;color:var(--accent2);margin-bottom:4px">age_group</div>
+          <div style="font-size:11px;color:var(--muted)">Normalized user age bracket (0–1). Influences recommendation affinity between peers in similar life stages.</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--accent2);margin-bottom:4px">interests_count</div>
+          <div style="font-size:11px;color:var(--muted)">Number of topics the user is interested in, normalized. High interest diversity aids content-based matching.</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--accent2);margin-bottom:4px">activity_score</div>
+          <div style="font-size:11px;color:var(--muted)">Posting and engagement frequency. Active nodes have higher influence in message propagation.</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--accent2);margin-bottom:4px">tenure_years</div>
+          <div style="font-size:11px;color:var(--muted)">Account age on the platform. Long-tenured users have more stable social graphs.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Edge Feature Space (3D)</div>
+      <div style="display:flex;flex-direction:column;gap:16px;margin-top:8px">
+        <div>
+          <div style="font-size:11px;color:var(--accent3);margin-bottom:4px">interaction_strength</div>
+          <div style="font-size:11px;color:var(--muted)">Like/comment/share frequency between the two users. Higher strength = closer friends.</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--accent3);margin-bottom:4px">common_friends_ratio</div>
+          <div style="font-size:11px;color:var(--muted)">Fraction of mutual friends. Key feature in Triadic Closure for friend recommendations.</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--accent3);margin-bottom:4px">message_frequency</div>
+          <div style="font-size:11px;color:var(--muted)">Direct message rate. High frequency indicates strong private ties beyond public interaction.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Graph Properties</div>
+      <div class="bar-chart" id="centrality-chart"></div>
+      <div style="margin-top:16px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">PageRank</div>
+      <div class="bar-chart" style="margin-top:8px" id="pagerank-chart"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: MATRICES -->
+  <div class="section-header">
+    <div class="section-num">3</div>
+    <h2>Graph Matrices</h2>
+    <span class="section-sub">Adjacency · Incidence · Degree · Laplacian</span>
+  </div>
+
+  <div class="card">
+    <div class="matrix-tabs">
+      <button class="matrix-tab active" onclick="showMatrix('adjacency')">Adjacency (A)</button>
+      <button class="matrix-tab" onclick="showMatrix('degree')">Degree (D)</button>
+      <button class="matrix-tab" onclick="showMatrix('laplacian')">Laplacian (L = D−A)</button>
+      <button class="matrix-tab" onclick="showMatrix('normalized_laplacian')">Norm. Laplacian</button>
+      <button class="matrix-tab" onclick="showMatrix('incidence')">Incidence (B)</button>
+    </div>
+
+    <div class="matrix-desc" id="matrix-desc"></div>
+
+    <div class="matrix-display" id="matrix-display"></div>
+
+    <div class="formula-box" id="matrix-formula"></div>
+  </div>
+
+  <!-- SECTION 4: COMPUTATIONAL GRAPH & EMBEDDING -->
+  <div class="section-header">
+    <div class="section-num">4</div>
+    <h2>GCN Computational Graph — Node: Alice (v₀)</h2>
+    <span class="section-sub">2-Layer GCN · 4→8→4 dimensions · ReLU activation</span>
+  </div>
+
+  <div class="two-col">
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-label">GCN Forward Pass Formula</div>
+      <div class="gcn-flow" id="gcn-flow-viz"></div>
+    </div>
+  </div>
+
+  <div class="two-col" style="margin-top:20px">
+    <div class="card">
+      <div class="card-label">Computational Graph for Alice (v₀)</div>
+      <canvas id="comp-canvas"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-label">Layer-by-Layer Representations</div>
+      <div id="layer-repr"></div>
+      <div style="margin-top:20px">
+        <div class="card-label" style="margin-bottom:12px">Node Embeddings (Output, dim=4)</div>
+        <div class="embedding-bars" id="embedding-bars"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GITHUB SECTION -->
+  <div class="section-header">
+    <div class="section-num">★</div>
+    <h2>GitHub Repository Structure</h2>
+    <span class="section-sub">Production-ready · Backend + Frontend + Notebook</span>
+  </div>
+
+  <div class="github-card">
+    <svg class="github-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+    </svg>
+    <div class="github-content" style="flex:1">
+      <h3>gnn-social-network</h3>
+      <p>Complete implementation of Graph Neural Network for social network friend recommendation. Includes backend Python GCN, interactive frontend dashboard, and Jupyter notebook with PyTorch Geometric examples.</p>
+      <div class="github-files">
+        <div class="file-tree-item"><span class="dir-icon">📁</span> <span>gnn-social-network/</span></div>
+        <div class="file-tree-item" style="padding-left:16px"><span class="dir-icon">📁</span> <span>backend/</span></div>
+        <div class="file-tree-item" style="padding-left:32px"><span class="file-icon">🐍</span> <span>gnn_core.py — NetworkX + NumPy GCN implementation</span></div>
+        <div class="file-tree-item" style="padding-left:32px"><span class="file-icon">🐍</span> <span>app.py — Flask REST API server</span></div>
+        <div class="file-tree-item" style="padding-left:32px"><span class="file-icon">📄</span> <span>requirements.txt</span></div>
+        <div class="file-tree-item" style="padding-left:16px"><span class="dir-icon">📁</span> <span>frontend/</span></div>
+        <div class="file-tree-item" style="padding-left:32px"><span class="file-icon">🌐</span> <span>index.html — Interactive dashboard (this page)</span></div>
+        <div class="file-tree-item" style="padding-left:16px"><span class="dir-icon">📁</span> <span>notebooks/</span></div>
+        <div class="file-tree-item" style="padding-left:32px"><span class="file-icon">📓</span> <span>gnn_analysis.ipynb — PyTorch Geometric + DGL notebook</span></div>
+        <div class="file-tree-item" style="padding-left:16px"><span class="file-icon">📄</span> <span>README.md</span></div>
+        <div class="file-tree-item" style="padding-left:16px"><span class="file-icon">🔧</span> <span>.github/workflows/ci.yml</span></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA (pre-computed by Python backend)
+// ─────────────────────────────────────────────
+const DATA = {
+  nodes: [
+    {id:0,name:"Alice",features:{age_group:0.8,interests_count:0.9,activity_score:0.7,tenure_years:0.9},degree:4},
+    {id:1,name:"Bob",features:{age_group:0.6,interests_count:0.7,activity_score:0.5,tenure_years:0.8},degree:3},
+    {id:2,name:"Carol",features:{age_group:0.7,interests_count:0.8,activity_score:0.9,tenure_years:0.6},degree:3},
+    {id:3,name:"David",features:{age_group:0.5,interests_count:0.6,activity_score:0.4,tenure_years:0.7},degree:2},
+    {id:4,name:"Eve",features:{age_group:0.9,interests_count:0.5,activity_score:0.8,tenure_years:0.5},degree:2},
+    {id:5,name:"Frank",features:{age_group:0.4,interests_count:0.9,activity_score:0.6,tenure_years:0.4},degree:3},
+    {id:6,name:"Grace",features:{age_group:0.6,interests_count:0.7,activity_score:0.9,tenure_years:0.9},degree:4},
+    {id:7,name:"Henry",features:{age_group:0.7,interests_count:0.4,activity_score:0.3,tenure_years:0.3},degree:1},
+  ],
+  edges: [
+    {source:0,target:1,source_name:"Alice",target_name:"Bob",features:{interaction_strength:0.9,common_friends_ratio:0.7,message_frequency:0.8}},
+    {source:0,target:2,source_name:"Alice",target_name:"Carol",features:{interaction_strength:0.7,common_friends_ratio:0.5,message_frequency:0.6}},
+    {source:0,target:3,source_name:"Alice",target_name:"David",features:{interaction_strength:0.5,common_friends_ratio:0.4,message_frequency:0.3}},
+    {source:0,target:6,source_name:"Alice",target_name:"Grace",features:{interaction_strength:0.3,common_friends_ratio:0.2,message_frequency:0.2}},
+    {source:1,target:2,source_name:"Bob",target_name:"Carol",features:{interaction_strength:0.8,common_friends_ratio:0.6,message_frequency:0.7}},
+    {source:1,target:4,source_name:"Bob",target_name:"Eve",features:{interaction_strength:0.6,common_friends_ratio:0.3,message_frequency:0.5}},
+    {source:2,target:5,source_name:"Carol",target_name:"Frank",features:{interaction_strength:0.7,common_friends_ratio:0.5,message_frequency:0.6}},
+    {source:3,target:6,source_name:"David",target_name:"Grace",features:{interaction_strength:0.9,common_friends_ratio:0.8,message_frequency:0.9}},
+    {source:4,target:5,source_name:"Eve",target_name:"Frank",features:{interaction_strength:0.4,common_friends_ratio:0.2,message_frequency:0.3}},
+    {source:5,target:6,source_name:"Frank",target_name:"Grace",features:{interaction_strength:0.8,common_friends_ratio:0.7,message_frequency:0.8}},
+    {source:6,target:7,source_name:"Grace",target_name:"Henry",features:{interaction_strength:0.5,common_friends_ratio:0.3,message_frequency:0.4}},
+  ],
+  matrices: {
+    adjacency: {
+      data:[[0,1,1,1,0,0,1,0],[1,0,1,0,1,0,0,0],[1,1,0,0,0,1,0,0],[1,0,0,0,0,0,1,0],[0,1,0,0,0,1,0,0],[0,0,1,0,1,0,1,0],[1,0,0,1,0,1,0,1],[0,0,0,0,0,0,1,0]],
+      labels:["Alice","Bob","Carol","David","Eve","Frank","Grace","Henry"],
+      description:"A[i][j] = 1 if users i and j are friends"
+    },
+    incidence: {
+      data:[[1,1,1,1,0,0,0,0,0,0,0],[1,0,0,0,1,1,0,0,0,0,0],[0,1,0,0,1,0,1,0,0,0,0],[0,0,1,0,0,0,0,1,0,0,0],[0,0,0,0,0,1,0,0,1,0,0],[0,0,0,0,0,0,1,0,1,1,0],[0,0,0,1,0,0,0,1,0,1,1],[0,0,0,0,0,0,0,0,0,0,1]],
+      row_labels:["Alice","Bob","Carol","David","Eve","Frank","Grace","Henry"],
+      col_labels:["A-B","A-C","A-D","A-G","B-C","B-E","C-F","D-G","E-F","F-G","G-H"],
+      description:"B[i][e] = 1 if user i is in edge e"
+    },
+    degree: {
+      data:[[4,0,0,0,0,0,0,0],[0,3,0,0,0,0,0,0],[0,0,3,0,0,0,0,0],[0,0,0,2,0,0,0,0],[0,0,0,0,2,0,0,0],[0,0,0,0,0,3,0,0],[0,0,0,0,0,0,4,0],[0,0,0,0,0,0,0,1]],
+      labels:["Alice","Bob","Carol","David","Eve","Frank","Grace","Henry"],
+      description:"D[i][i] = number of friends of user i (diagonal matrix)"
+    },
+    laplacian: {
+      data:[[4,-1,-1,-1,0,0,-1,0],[-1,3,-1,0,-1,0,0,0],[-1,-1,3,0,0,-1,0,0],[-1,0,0,2,0,0,-1,0],[0,-1,0,0,2,-1,0,0],[0,0,-1,0,-1,3,-1,0],[-1,0,0,-1,0,-1,4,-1],[0,0,0,0,0,0,-1,1]],
+      labels:["Alice","Bob","Carol","David","Eve","Frank","Grace","Henry"],
+      description:"L = D − A   (Graph Laplacian)"
+    },
+    normalized_laplacian: {
+      data:[[1,-0.2887,-0.2887,-0.3536,0,0,-0.25,0],[-0.2887,1,-0.3333,0,-0.4082,0,0,0],[-0.2887,-0.3333,1,0,0,-0.3333,0,0],[-0.3536,0,0,1,0,0,-0.3536,0],[0,-0.4082,0,0,1,-0.4082,0,0],[0,0,-0.3333,0,-0.4082,1,-0.2887,0],[-0.25,0,0,-0.3536,0,-0.2887,1,-0.5],[0,0,0,0,0,0,-0.5,1]],
+      labels:["Alice","Bob","Carol","David","Eve","Frank","Grace","Henry"],
+      description:"L_norm = D^{-½} L D^{-½}"
+    }
+  },
+  comp_graph: {
+    target_node:0, target_name:"Alice",
+    neighbors:[1,2,3,6],
+    neighbor_names:["Bob","Carol","David","Grace"],
+    agg_coefficients_layer1:{"0":0.2,"1":0.2236,"2":0.2236,"3":0.2582,"6":0.2},
+    input_features:[0.8,0.9,0.7,0.9],
+    hidden_repr:[0,0.3345,0,0,0.2993,0,0,0.3069],
+    output_embedding:[0.0140,0,0,0],
+    all_embeddings:[[0.0140,0,0,0],[0.0350,0,0,0],[0.0455,0,0,0],[0,0,0,0],[0.0502,0,0,0],[0.0495,0,0,0],[0.00065,0,0,0],[0,0,0,0]]
+  },
+  stats: {
+    centrality: {Alice:0.2619,Bob:0.0952,Carol:0.0476,David:0,Eve:0.0238,Frank:0.1905,Grace:0.381,Henry:0},
+    pagerank: {Alice:0.1723,Bob:0.1327,Carol:0.1312,David:0.0942,Eve:0.0946,Frank:0.1349,Grace:0.1825,Henry:0.0575}
+  }
+};
+
+// ─────────────────────────────────────────────
+// NODE COLORS
+// ─────────────────────────────────────────────
+const NODE_COLORS = ['#6366f1','#22d3ee','#f59e0b','#10b981','#f43f5e','#a78bfa','#34d399','#fb923c'];
+
+// ─────────────────────────────────────────────
+// GRAPH PHYSICS SIMULATION
+// ─────────────────────────────────────────────
+class GraphSim {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.nodes = [];
+    this.edges = [];
+    this.dragging = null;
+    this.animId = null;
+    this.dpr = window.devicePixelRatio || 1;
+    this.resize();
+    this.init();
+    this.bindEvents();
+    this.loop();
+  }
+
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    this.W = rect.width;
+    this.H = rect.height;
+    this.canvas.width = this.W * this.dpr;
+    this.canvas.height = this.H * this.dpr;
+    this.ctx.scale(this.dpr, this.dpr);
+  }
+
+  init() {
+    const cx = this.W/2, cy = this.H/2, r = Math.min(this.W,this.H)*0.35;
+    DATA.nodes.forEach((n, i) => {
+      const angle = (i / DATA.nodes.length) * Math.PI * 2 - Math.PI/2;
+      this.nodes.push({
+        id: n.id, name: n.name, degree: n.degree,
+        x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle),
+        vx: 0, vy: 0, color: NODE_COLORS[i]
+      });
+    });
+    this.edges = DATA.edges.map(e => ({
+      s: e.source, t: e.target,
+      strength: e.features.interaction_strength
+    }));
+  }
+
+  bindEvents() {
+    const getPos = (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const touch = e.touches ? e.touches[0] : e;
+      return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+    };
+
+    this.canvas.addEventListener('mousedown', e => {
+      const p = getPos(e);
+      this.dragging = this.nodes.find(n => Math.hypot(n.x-p.x, n.y-p.y) < 20);
+    });
+    this.canvas.addEventListener('mousemove', e => {
+      const p = getPos(e);
+      if (this.dragging) {
+        this.dragging.x = p.x; this.dragging.y = p.y;
+        this.dragging.vx = 0; this.dragging.vy = 0;
+      }
+      // Tooltip
+      const hovered = this.nodes.find(n => Math.hypot(n.x-p.x, n.y-p.y) < 20);
+      const tt = document.getElementById('tooltip');
+      if (hovered) {
+        const nd = DATA.nodes[hovered.id];
+        tt.style.display = 'block';
+        tt.style.left = (e.clientX + 16) + 'px';
+        tt.style.top = (e.clientY - 8) + 'px';
+        tt.innerHTML = `<div class="tooltip-title">${nd.name}</div>
+          <div class="tooltip-row"><span>Degree</span><span>${nd.degree}</span></div>
+          <div class="tooltip-row"><span>Age Group</span><span>${nd.features.age_group}</span></div>
+          <div class="tooltip-row"><span>Interests</span><span>${nd.features.interests_count}</span></div>
+          <div class="tooltip-row"><span>Activity</span><span>${nd.features.activity_score}</span></div>
+          <div class="tooltip-row"><span>Tenure</span><span>${nd.features.tenure_years}</span></div>`;
+      } else {
+        tt.style.display = 'none';
+      }
+    });
+    this.canvas.addEventListener('mouseup', () => this.dragging = null);
+    this.canvas.addEventListener('mouseleave', () => {
+      this.dragging = null;
+      document.getElementById('tooltip').style.display = 'none';
+    });
+  }
+
+  physicsStep() {
+    const nodes = this.nodes;
+    // Repulsion
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i+1; j < nodes.length; j++) {
+        const dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y;
+        const d = Math.max(Math.hypot(dx, dy), 1);
+        const f = 3200 / (d * d);
+        nodes[i].vx -= f*dx/d; nodes[i].vy -= f*dy/d;
+        nodes[j].vx += f*dx/d; nodes[j].vy += f*dy/d;
+      }
+    }
+    // Attraction
+    this.edges.forEach(e => {
+      const a = nodes[e.s], b = nodes[e.t];
+      const dx = b.x-a.x, dy = b.y-a.y;
+      const d = Math.max(Math.hypot(dx,dy),1);
+      const f = d * 0.008 * e.strength;
+      a.vx += f*dx/d; a.vy += f*dy/d;
+      b.vx -= f*dx/d; b.vy -= f*dy/d;
+    });
+    // Center gravity
+    const cx = this.W/2, cy = this.H/2;
+    nodes.forEach(n => {
+      n.vx += (cx - n.x) * 0.005;
+      n.vy += (cy - n.y) * 0.005;
+    });
+    // Integrate
+    nodes.forEach(n => {
+      if (n === this.dragging) return;
+      n.vx *= 0.88; n.vy *= 0.88;
+      n.x += n.vx; n.y += n.vy;
+      n.x = Math.max(30, Math.min(this.W-30, n.x));
+      n.y = Math.max(30, Math.min(this.H-30, n.y));
+    });
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.W, this.H);
+
+    // Edges
+    this.edges.forEach(e => {
+      const a = this.nodes[e.s], b = this.nodes[e.t];
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = `rgba(99,102,241,${0.15 + e.strength * 0.5})`;
+      ctx.lineWidth = 0.5 + e.strength * 2.5;
+      ctx.stroke();
+    });
+
+    // Nodes
+    this.nodes.forEach(n => {
+      const r = 10 + n.degree * 3;
+      // Glow
+      const grd = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, r*2);
+      grd.addColorStop(0, n.color + '44');
+      grd.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r*2, 0, Math.PI*2);
+      ctx.fillStyle = grd;
+      ctx.fill();
+
+      // Circle
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI*2);
+      ctx.fillStyle = n.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = `bold ${10 + n.degree}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.name[0], n.x, n.y);
+
+      ctx.fillStyle = 'rgba(226,232,240,0.7)';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText(n.name, n.x, n.y + r + 12);
+    });
+  }
+
+  loop() {
+    this.physicsStep();
+    this.draw();
+    this.animId = requestAnimationFrame(() => this.loop());
+  }
+}
+
+// ─────────────────────────────────────────────
+// NODE TABLE
+// ─────────────────────────────────────────────
+function renderNodeTable() {
+  const tbody = document.getElementById('node-table-body');
+  DATA.nodes.forEach((n, i) => {
+    const f = n.features;
+    tbody.innerHTML += `<tr>
+      <td><span class="node-dot" style="background:${NODE_COLORS[i]}"></span>${n.name}</td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.age_group*48}px;background:#6366f1"></div>
+          <span class="feat-pill">${f.age_group}</span>
+        </div>
+      </td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.interests_count*48}px;background:#22d3ee"></div>
+          <span class="feat-pill">${f.interests_count}</span>
+        </div>
+      </td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.activity_score*48}px;background:#f59e0b"></div>
+          <span class="feat-pill">${f.activity_score}</span>
+        </div>
+      </td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.tenure_years*48}px;background:#10b981"></div>
+          <span class="feat-pill">${f.tenure_years}</span>
+        </div>
+      </td>
+      <td><span style="color:${NODE_COLORS[i]};font-weight:700">${n.degree}</span></td>
+    </tr>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// EDGE TABLE
+// ─────────────────────────────────────────────
+function renderEdgeTable() {
+  const tbody = document.getElementById('edge-table-body');
+  DATA.edges.forEach(e => {
+    const f = e.features;
+    const c = Math.round(f.interaction_strength * 255);
+    tbody.innerHTML += `<tr>
+      <td style="font-size:11px">${e.source_name} → ${e.target_name}</td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.interaction_strength*48}px;background:#f43f5e"></div>
+          <span class="feat-pill">${f.interaction_strength}</span>
+        </div>
+      </td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.common_friends_ratio*48}px;background:#a78bfa"></div>
+          <span class="feat-pill">${f.common_friends_ratio}</span>
+        </div>
+      </td>
+      <td>
+        <div class="feat-bar-wrap">
+          <div class="feat-bar" style="width:${f.message_frequency*48}px;background:#34d399"></div>
+          <span class="feat-pill">${f.message_frequency}</span>
+        </div>
+      </td>
+    </tr>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// MATRIX DISPLAY
+// ─────────────────────────────────────────────
+const MATRIX_FORMULAS = {
+  adjacency: 'A ∈ ℝ^{8×8}   |   A[i][j] = 1 ⟺ ∃ edge(i,j)   |   Symmetric, Binary',
+  incidence: 'B ∈ ℝ^{8×11}  |   B[i][e] = 1 ⟺ node i ∈ edge e   |   B·Bᵀ = A + D',
+  degree: 'D ∈ ℝ^{8×8}   |   D[i][i] = deg(vᵢ)   |   Diagonal matrix',
+  laplacian: 'L = D − A   |   L is PSD   |   rank(L) = n − c   (c = connected components)',
+  normalized_laplacian: 'L_norm = D^{-½}(D−A)D^{-½}   |   Eigenvalues ∈ [0, 2]   |   Used in spectral GCN'
+};
+
+function cellColor(matrix, val, minV, maxV) {
+  if (matrix === 'adjacency' || matrix === 'incidence') {
+    if (val === 1) return ['rgba(99,102,241,0.6)', '#fff'];
+    return ['rgba(255,255,255,0.03)', 'rgba(100,116,139,0.5)'];
+  }
+  if (matrix === 'degree') {
+    if (val === 0) return ['rgba(255,255,255,0.03)', 'rgba(100,116,139,0.3)'];
+    const t = (val - 1) / 3;
+    return [`rgba(99,102,241,${0.2 + t*0.5})`, '#c7d2fe'];
+  }
+  if (matrix === 'laplacian') {
+    if (val > 0) {
+      const t = val / 4;
+      return [`rgba(99,102,241,${0.2+t*0.6})`, '#e0e7ff'];
+    } else if (val < 0) {
+      return ['rgba(244,63,94,0.35)', '#fda4af'];
+    }
+    return ['rgba(255,255,255,0.02)', 'rgba(100,116,139,0.3)'];
+  }
+  // normalized laplacian
+  if (val === 1) return ['rgba(99,102,241,0.5)', '#c7d2fe'];
+  if (val < 0) {
+    const t = Math.abs(val) / 0.5;
+    return [`rgba(244,63,94,${0.15+t*0.4})`, '#fca5a5'];
+  }
+  return ['rgba(255,255,255,0.02)', 'rgba(100,116,139,0.3)'];
+}
+
+function showMatrix(name) {
+  document.querySelectorAll('.matrix-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const m = DATA.matrices[name];
+  document.getElementById('matrix-desc').textContent = m.description;
+  document.getElementById('matrix-formula').textContent = MATRIX_FORMULAS[name];
+
+  const labels = m.row_labels || m.labels;
+  const colLabels = m.col_labels || m.labels;
+  const data = m.data;
+
+  let html = '<div class="matrix-grid">';
+  // Col labels
+  html += '<div class="matrix-col-labels"><div style="width:52px"></div>';
+  colLabels.forEach(l => {
+    html += `<div class="matrix-col-label">${l.length > 6 ? l.substring(0,5)+'…' : l}</div>`;
+  });
+  html += '</div>';
+
+  data.forEach((row, ri) => {
+    html += `<div class="matrix-row"><div class="matrix-row-label">${labels[ri]}</div>`;
+    row.forEach(val => {
+      const [bg, fg] = cellColor(name, val, 0, 4);
+      html += `<div class="matrix-cell" style="background:${bg};color:${fg}">${val}</div>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  document.getElementById('matrix-display').innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// CENTRALITY CHARTS
+// ─────────────────────────────────────────────
+function renderCentrality() {
+  const c = DATA.stats.centrality;
+  const max = Math.max(...Object.values(c));
+  const el = document.getElementById('centrality-chart');
+  const colors = ['#6366f1','#22d3ee','#f59e0b','#10b981','#f43f5e','#a78bfa','#34d399','#fb923c'];
+  let i = 0;
+  for (const [name, val] of Object.entries(c)) {
+    const pct = max > 0 ? (val / max) * 100 : 0;
+    el.innerHTML += `<div class="bar-row">
+      <div class="bar-name">${name.substring(0,5)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${colors[i]}">${val.toFixed(2)}</div></div>
+    </div>`;
+    i++;
+  }
+
+  const pr = DATA.stats.pagerank;
+  const prMax = Math.max(...Object.values(pr));
+  const el2 = document.getElementById('pagerank-chart');
+  i = 0;
+  for (const [name, val] of Object.entries(pr)) {
+    const pct = (val / prMax) * 100;
+    el2.innerHTML += `<div class="bar-row">
+      <div class="bar-name">${name.substring(0,5)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${colors[i]}">${val.toFixed(3)}</div></div>
+    </div>`;
+    i++;
+  }
+}
+
+// ─────────────────────────────────────────────
+// GCN FLOW DIAGRAM
+// ─────────────────────────────────────────────
+function renderGCNFlow() {
+  const el = document.getElementById('gcn-flow-viz');
+  const cg = DATA.comp_graph;
+
+  const inputNodes = ['Alice','Bob','Carol','David','Grace'];
+  const colors = { Alice:'#6366f1', Bob:'#22d3ee', Carol:'#f59e0b', David:'#10b981', Grace:'#34d399' };
+
+  let html = `
+    <div class="gcn-layer-block">
+      <div class="gcn-layer-title">Input Features X (4D)</div>
+      <div class="gcn-nodes">
+        ${inputNodes.map(n => `<div class="gcn-node" style="color:${colors[n]||'#94a3b8'};border-color:${colors[n]||'#94a3b8'}">${n}</div>`).join('')}
+      </div>
+    </div>
+
+    <div class="gcn-arrow">→</div>
+
+    <div class="gcn-op-block">
+      <div class="gcn-op-title">Agg. Layer 1</div>
+      <div class="gcn-op-formula">Â·X·W₁</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px">4 → 8 dim</div>
+      <div style="font-size:9px;color:var(--accent3);margin-top:2px">ReLU</div>
+    </div>
+
+    <div class="gcn-arrow">→</div>
+
+    <div class="gcn-layer-block">
+      <div class="gcn-layer-title">Hidden H¹ (8D)</div>
+      <div class="gcn-nodes">
+        ${cg.hidden_repr.map((v,i) => `<div class="gcn-node" style="color:${v>0?'#22d3ee':'#475569'};border-color:${v>0?'#22d3ee':'#334155'};font-size:9px">h${i}=${v.toFixed(3)}</div>`).join('')}
+      </div>
+    </div>
+
+    <div class="gcn-arrow">→</div>
+
+    <div class="gcn-op-block">
+      <div class="gcn-op-title">Agg. Layer 2</div>
+      <div class="gcn-op-formula">Â·H¹·W₂</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px">8 → 4 dim</div>
+      <div style="font-size:9px;color:var(--accent3);margin-top:2px">ReLU</div>
+    </div>
+
+    <div class="gcn-arrow">→</div>
+
+    <div class="gcn-layer-block">
+      <div class="gcn-layer-title">Output Embedding (4D)</div>
+      <div class="gcn-nodes">
+        ${cg.output_embedding.map((v,i) => `<div class="gcn-node" style="color:#6366f1;border-color:#6366f1;font-size:9px">e${i}=${v.toFixed(4)}</div>`).join('')}
+      </div>
+    </div>
+  `;
+  el.innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// COMPUTATIONAL GRAPH CANVAS
+// ─────────────────────────────────────────────
+function drawCompGraph() {
+  const canvas = document.getElementById('comp-canvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.getBoundingClientRect().width;
+  const H = canvas.getBoundingClientRect().height;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+
+  const cg = DATA.comp_graph;
+  // Layout: target in center, neighbors in ring
+  const cx = W/2, cy = H/2;
+  const R = 130;
+
+  const positions = {
+    0: { x: cx, y: cy, name: 'Alice', color: '#6366f1' },
+    1: { x: cx + R*Math.cos(-Math.PI/2 - Math.PI/4), y: cy + R*Math.sin(-Math.PI/2 - Math.PI/4), name: 'Bob', color: '#22d3ee' },
+    2: { x: cx + R*Math.cos(-Math.PI/2 + Math.PI/4), y: cy + R*Math.sin(-Math.PI/2 + Math.PI/4), name: 'Carol', color: '#f59e0b' },
+    3: { x: cx + R*Math.cos(Math.PI/2 - Math.PI/4), y: cy + R*Math.sin(Math.PI/2 - Math.PI/4), name: 'David', color: '#10b981' },
+    6: { x: cx + R*Math.cos(Math.PI/2 + Math.PI/4), y: cy + R*Math.sin(Math.PI/2 + Math.PI/4), name: 'Grace', color: '#34d399' },
+  };
+
+  // Layer 2 nodes (smaller, outer ring)
+  const outer = {
+    2: { x: cx + 240*Math.cos(-Math.PI/2 + Math.PI/4), y: cy + 240*Math.sin(-Math.PI/2 + Math.PI/4) },
+    6: { x: cx + 240*Math.cos(Math.PI/2 + Math.PI/4), y: cy + 240*Math.sin(Math.PI/2 + Math.PI/4) },
+  };
+
+  // Draw outer neighbor of layer 2
+  // Carol's neighbors: Alice(0), Bob(1), Frank(5)
+  // Grace's neighbors: Alice(0), David(3), Frank(5), Henry(7)
+
+  const l2Extra = [
+    { name: 'Bob', x: cx+240*Math.cos(-Math.PI/4), y: cy+240*Math.sin(-Math.PI/4), color: '#22d3ee', parentId: 2 },
+    { name: 'Frank', x: cx+240*Math.cos(-Math.PI/8), y: cy+240*Math.sin(-Math.PI/8), color: '#a78bfa', parentId: 2 },
+    { name: 'David', x: cx+240*Math.cos(Math.PI-Math.PI/8), y: cy+240*Math.sin(Math.PI-Math.PI/8), color: '#10b981', parentId: 6 },
+    { name: 'Frank2', x: cx+240*Math.cos(Math.PI+Math.PI/4), y: cy+240*Math.sin(Math.PI+Math.PI/4), color: '#a78bfa', parentId: 6 },
+    { name: 'Henry', x: cx+240*Math.cos(Math.PI+Math.PI/2), y: cy+240*Math.sin(Math.PI+Math.PI/2), color: '#fb923c', parentId: 6 },
+  ];
+
+  // Background label
+  ctx.fillStyle = 'rgba(99,102,241,0.06)';
+  ctx.beginPath(); ctx.arc(cx,cy,R+20,0,Math.PI*2); ctx.fill();
+
+  // Draw L2 edges
+  l2Extra.forEach(ext => {
+    const parent = positions[ext.parentId];
+    ctx.beginPath();
+    ctx.moveTo(parent.x, parent.y);
+    ctx.lineTo(ext.x, ext.y);
+    ctx.strokeStyle = 'rgba(99,102,241,0.15)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4,4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Draw L2 extra nodes
+  l2Extra.forEach(ext => {
+    ctx.beginPath(); ctx.arc(ext.x, ext.y, 14, 0, Math.PI*2);
+    ctx.fillStyle = ext.color + '33';
+    ctx.fill();
+    ctx.strokeStyle = ext.color + '66';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226,232,240,0.5)';
+    ctx.font = '9px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ext.name === 'Frank2' ? 'Frank' : ext.name, ext.x, ext.y);
+  });
+
+  // Aggregation coefficients text
+  const coeffs = cg.agg_coefficients_layer1;
+
+  // Draw neighbor edges
+  cg.neighbors.forEach(nb => {
+    const a = positions[0], b = positions[nb];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = 'rgba(99,102,241,0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Coeff label
+    const mx = (a.x+b.x)/2 + 10, my = (a.y+b.y)/2 - 6;
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 10px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(`â=${coeffs[nb].toFixed(3)}`, mx, my);
+  });
+
+  // Self-loop
+  ctx.beginPath();
+  ctx.arc(cx - 22, cy - 22, 14, -Math.PI, Math.PI*0.5);
+  ctx.strokeStyle = 'rgba(99,102,241,0.5)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#818cf8';
+  ctx.font = 'bold 10px JetBrains Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText(`â=${coeffs[0].toFixed(3)}`, cx-38, cy-42);
+
+  // Draw main nodes
+  Object.entries(positions).forEach(([id, pos]) => {
+    const isTarget = parseInt(id) === 0;
+    const r = isTarget ? 24 : 18;
+
+    // Glow
+    const grd = ctx.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,r*2);
+    grd.addColorStop(0, pos.color + '55');
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,r*2,0,Math.PI*2);
+    ctx.fillStyle = grd; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,r,0,Math.PI*2);
+    ctx.fillStyle = pos.color;
+    ctx.fill();
+    if (isTarget) {
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = 'white';
+    ctx.font = `bold ${isTarget?12:10}px JetBrains Mono`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pos.name[0], pos.x, pos.y);
+
+    ctx.fillStyle = isTarget ? 'white' : 'rgba(226,232,240,0.7)';
+    ctx.font = `${isTarget?11:9}px JetBrains Mono`;
+    ctx.fillText(pos.name, pos.x, pos.y + r + 12);
+
+    if (isTarget) {
+      ctx.fillStyle = '#6366f1';
+      ctx.font = '9px JetBrains Mono';
+      ctx.fillText('(target v₀)', pos.x, pos.y + r + 23);
+    }
+  });
+
+  // Layer labels
+  ctx.fillStyle = 'rgba(99,102,241,0.5)';
+  ctx.font = '10px JetBrains Mono';
+  ctx.textAlign = 'left';
+  ctx.fillText('Layer 1 (1-hop)', 10, 20);
+  ctx.fillStyle = 'rgba(34,211,238,0.4)';
+  ctx.fillText('Layer 2 (2-hop)', 10, 36);
+}
+
+// ─────────────────────────────────────────────
+// LAYER REPR & EMBEDDINGS
+// ─────────────────────────────────────────────
+function renderLayerRepr() {
+  const cg = DATA.comp_graph;
+  const el = document.getElementById('layer-repr');
+
+  el.innerHTML = `
+    <div style="margin-bottom:16px">
+      <div class="card-label" style="margin-bottom:8px">Input Features x(Alice) — 4D</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap">
+        ${cg.input_features.map((v,i)=>{
+          const names=['age_group','interests','activity','tenure'];
+          const cols=['#6366f1','#22d3ee','#f59e0b','#10b981'];
+          return `<div style="background:rgba(255,255,255,0.05);border:1px solid ${cols[i]}44;border-radius:6px;padding:8px 12px;text-align:center;min-width:70px">
+            <div style="font-size:16px;font-weight:700;color:${cols[i]}">${v}</div>
+            <div style="font-size:9px;color:var(--muted);margin-top:2px">${names[i]}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div>
+      <div class="card-label" style="margin-bottom:8px">Hidden h¹(Alice) — 8D after ReLU</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap">
+        ${cg.hidden_repr.map((v,i)=>{
+          const active = v > 0;
+          return `<div style="background:${active?'rgba(34,211,238,0.1)':'rgba(255,255,255,0.03)'};border:1px solid ${active?'rgba(34,211,238,0.3)':'rgba(30,37,52,0.5)'};border-radius:6px;padding:6px 10px;text-align:center;min-width:60px">
+            <div style="font-size:13px;font-weight:700;color:${active?'#22d3ee':'#475569'}">${v.toFixed(4)}</div>
+            <div style="font-size:9px;color:var(--muted)">h${i}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderEmbeddings() {
+  const el = document.getElementById('embedding-bars');
+  const embs = DATA.comp_graph.all_embeddings;
+  const max = Math.max(...embs.map(e => e[0])) || 1;
+
+  DATA.nodes.forEach((n, i) => {
+    el.innerHTML += `<div class="emb-row">
+      <div class="emb-name" style="color:${NODE_COLORS[i]}">${n.name}</div>
+      <div class="emb-bars">
+        ${embs[i].map((v,j) => {
+          const pct = max > 0 ? (Math.abs(v)/max)*100 : 0;
+          const cols = ['#6366f1','#22d3ee','#f59e0b','#10b981'];
+          return `<div class="emb-bar-wrap"><div class="emb-bar" style="width:${pct}%;background:${cols[j]}"></div></div>`;
+        }).join('')}
+      </div>
+      <div class="emb-val">[${embs[i].map(v=>v.toFixed(3)).join(', ')}]</div>
+    </div>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  // Stagger card animations
+  document.querySelectorAll('.card, .stat-card').forEach((el, i) => {
+    el.style.animationDelay = `${i * 0.05}s`;
+  });
+
+  new GraphSim(document.getElementById('graph-canvas'));
+  renderNodeTable();
+  renderEdgeTable();
+  renderCentrality();
+  renderGCNFlow();
+  renderLayerRepr();
+  renderEmbeddings();
+
+  // Show initial matrix
+  document.querySelector('.matrix-tab').click();
+  setTimeout(() => {
+    showMatrix('adjacency');
+    drawCompGraph();
+  }, 100);
+});
+
+// Re-draw comp graph on resize
+window.addEventListener('resize', () => {
+  setTimeout(drawCompGraph, 100);
+});
+</script>
+</body>
+</html>
